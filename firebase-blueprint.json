@@ -1,0 +1,210 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile and last active term preference",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "lastTermId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "AcademicTerm": {
+      "title": "AcademicTerm",
+      "description": "Academic term configuration keyed by school year and semester",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "termId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "semester": {
+          "type": "string",
+          "enum": ["1 (Ganjil)", "2 (Genap)"]
+        },
+        "tahunAjaran": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 9,
+          "pattern": "^[0-9]{4}/[0-9]{4}$"
+        },
+        "settings": {
+          "type": "object",
+          "description": "School identity, grading weights, KKTP, and attendance integration settings"
+        },
+        "tpConfig": {
+          "type": "object",
+          "description": "Per-subject Tujuan Pembelajaran definitions"
+        },
+        "seededSample": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "termId",
+        "semester",
+        "tahunAjaran",
+        "settings",
+        "tpConfig",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentRecord": {
+      "title": "StudentRecord",
+      "description": "Student grades, TP scores, PSAS scores, attendance, attitude, and report card notes for an academic term",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "termId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nis": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "nisn": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "nama": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "jenisKelamin": {
+          "type": "string",
+          "enum": ["L", "P"]
+        },
+        "grades": {
+          "type": "object"
+        },
+        "tpGrades": {
+          "type": "object"
+        },
+        "psasGrades": {
+          "type": "object"
+        },
+        "attendance": {
+          "type": "object"
+        },
+        "perilaku": {
+          "type": "string",
+          "enum": ["Perlu Bimbingan", "Cukup", "Baik", "Sangat Baik"]
+        },
+        "kerapihan": {
+          "type": "string",
+          "enum": ["Perlu Bimbingan", "Cukup", "Baik", "Sangat Baik"]
+        },
+        "ekstrakurikuler": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "predikatEkskul": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "catatanWali": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "termId",
+        "nis",
+        "nisn",
+        "nama",
+        "jenisKelamin",
+        "grades",
+        "tpGrades",
+        "psasGrades",
+        "attendance",
+        "perilaku",
+        "kerapihan",
+        "ekstrakurikuler",
+        "predikatEkskul",
+        "catatanWali",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile and last active term preference owned strictly by userId"
+    },
+    "/users/{userId}/terms/{termId}": {
+      "schema": { "$ref": "#/entities/AcademicTerm" },
+      "description": "Academic term configuration (semester + school year) owned by userId"
+    },
+    "/users/{userId}/terms/{termId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentRecord" },
+      "description": "Student record documents nested under the user's academic term"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "RaporKu SD",
+  "description": "Aplikasi Daftar Nilai, Absensi Siswa SD, Cetak Rapor, Ekspor Excel, serta Kode Google Apps Script (Code.gs & index.html) siap pakai.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

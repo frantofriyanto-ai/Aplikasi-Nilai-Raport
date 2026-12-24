@@ -1,0 +1,276 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTermId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSemester(val) {
+      return val is string && val in ['1 (Ganjil)', '2 (Genap)'];
+    }
+
+    function isValidSchoolYear(val) {
+      return val is string && val.size() == 9 && val.matches('^[0-9]{4}/[0-9]{4}$');
+    }
+
+    function isValidAttitude(val) {
+      return val is string && val in ['Perlu Bimbingan', 'Cukup', 'Baik', 'Sangat Baik'];
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'photoURL', 'lastTermId', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.email is string && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('lastTermId' in data) || isValidTermId(data.lastTermId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSettingsMap(s) {
+      return s is map
+        && s.keys().hasAll([
+          'namaSekolah', 'npsn', 'alamatSekolah', 'kelas', 'fase',
+          'semester', 'tahunAjaran', 'waliKelas', 'nipWaliKelas',
+          'kepalaSekolah', 'nipKepalaSekolah', 'tanggalRapor', 'kota',
+          'kktp', 'hariEfektif', 'bobotPsas', 'bobotKehadiran',
+          'bobotPerilaku', 'bobotKerapihan', 'absenIntegratedSubjects'
+        ])
+        && s.keys().hasOnly([
+          'namaSekolah', 'npsn', 'alamatSekolah', 'kelas', 'fase',
+          'semester', 'tahunAjaran', 'waliKelas', 'nipWaliKelas',
+          'kepalaSekolah', 'nipKepalaSekolah', 'tanggalRapor', 'kota',
+          'kktp', 'hariEfektif', 'bobotPsas', 'bobotKehadiran',
+          'bobotPerilaku', 'bobotKerapihan', 'absenIntegratedSubjects'
+        ])
+        && s.namaSekolah is string && s.namaSekolah.size() <= 160
+        && s.npsn is string && s.npsn.size() <= 40
+        && s.alamatSekolah is string && s.alamatSekolah.size() <= 300
+        && s.kelas is string && s.kelas.size() <= 60
+        && s.fase is string && s.fase.size() <= 40
+        && isValidSemester(s.semester)
+        && isValidSchoolYear(s.tahunAjaran)
+        && s.waliKelas is string && s.waliKelas.size() <= 120
+        && s.nipWaliKelas is string && s.nipWaliKelas.size() <= 60
+        && s.kepalaSekolah is string && s.kepalaSekolah.size() <= 120
+        && s.nipKepalaSekolah is string && s.nipKepalaSekolah.size() <= 60
+        && s.tanggalRapor is string && s.tanggalRapor.size() <= 60
+        && s.kota is string && s.kota.size() <= 80
+        && s.kktp is number && s.kktp >= 0 && s.kktp <= 100
+        && s.hariEfektif is number && s.hariEfektif >= 1 && s.hariEfektif <= 366
+        && s.bobotPsas is number && s.bobotPsas >= 0 && s.bobotPsas <= 100
+        && s.bobotKehadiran is number && s.bobotKehadiran >= 0 && s.bobotKehadiran <= 100
+        && s.bobotPerilaku is number && s.bobotPerilaku >= 0 && s.bobotPerilaku <= 100
+        && s.bobotKerapihan is number && s.bobotKerapihan >= 0 && s.bobotKerapihan <= 100
+        && s.absenIntegratedSubjects is list
+        && s.absenIntegratedSubjects.size() <= 10
+        && s.absenIntegratedSubjects.hasOnly([
+          'ipas', 'agama', 'pkn', 'matematika', 'bindo',
+          'seni', 'binggris', 'bsunda', 'pjok', 'kokurikuler'
+        ]);
+    }
+
+    function isValidTpConfigMap(tp) {
+      return tp is map
+        && tp.keys().hasAll([
+          'ipas', 'agama', 'pkn', 'matematika', 'bindo',
+          'seni', 'binggris', 'bsunda', 'pjok', 'kokurikuler'
+        ])
+        && tp.keys().hasOnly([
+          'ipas', 'agama', 'pkn', 'matematika', 'bindo',
+          'seni', 'binggris', 'bsunda', 'pjok', 'kokurikuler'
+        ])
+        && tp.ipas is list && tp.ipas.size() <= 30 && (tp.ipas.size() == 0 || tp.ipas[0] is map)
+        && tp.agama is list && tp.agama.size() <= 30 && (tp.agama.size() == 0 || tp.agama[0] is map)
+        && tp.pkn is list && tp.pkn.size() <= 30 && (tp.pkn.size() == 0 || tp.pkn[0] is map)
+        && tp.matematika is list && tp.matematika.size() <= 30 && (tp.matematika.size() == 0 || tp.matematika[0] is map)
+        && tp.bindo is list && tp.bindo.size() <= 30 && (tp.bindo.size() == 0 || tp.bindo[0] is map)
+        && tp.seni is list && tp.seni.size() <= 30 && (tp.seni.size() == 0 || tp.seni[0] is map)
+        && tp.binggris is list && tp.binggris.size() <= 30 && (tp.binggris.size() == 0 || tp.binggris[0] is map)
+        && tp.bsunda is list && tp.bsunda.size() <= 30 && (tp.bsunda.size() == 0 || tp.bsunda[0] is map)
+        && tp.pjok is list && tp.pjok.size() <= 30 && (tp.pjok.size() == 0 || tp.pjok[0] is map)
+        && tp.kokurikuler is list && tp.kokurikuler.size() <= 30 && (tp.kokurikuler.size() == 0 || tp.kokurikuler[0] is map);
+    }
+
+    function isValidAcademicTerm(data, userId, termId) {
+      return data.keys().hasAll(['ownerId', 'termId', 'semester', 'tahunAjaran', 'settings', 'tpConfig', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'termId', 'semester', 'tahunAjaran', 'settings', 'tpConfig', 'seededSample', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.termId is string && data.termId == termId
+        && isValidSemester(data.semester)
+        && isValidSchoolYear(data.tahunAjaran)
+        && isValidSettingsMap(data.settings)
+        && isValidTpConfigMap(data.tpConfig)
+        && (!('seededSample' in data) || data.seededSample is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttendanceMap(att) {
+      return att is map
+        && att.keys().hasAll(['sakit', 'izin', 'alpa'])
+        && att.keys().hasOnly(['sakit', 'izin', 'alpa'])
+        && att.sakit is number && att.sakit >= 0 && att.sakit <= 366
+        && att.izin is number && att.izin >= 0 && att.izin <= 366
+        && att.alpa is number && att.alpa >= 0 && att.alpa <= 366;
+    }
+
+    function isValidSubjectMap(m) {
+      return m is map
+        && m.keys().hasOnly([
+          'ipas', 'agama', 'pkn', 'matematika', 'bindo',
+          'seni', 'binggris', 'bsunda', 'pjok', 'kokurikuler'
+        ]);
+    }
+
+    function isValidStudentRecord(data, userId, termId) {
+      return data.keys().hasAll([
+          'ownerId', 'termId', 'nis', 'nisn', 'nama', 'jenisKelamin',
+          'grades', 'tpGrades', 'psasGrades', 'attendance',
+          'perilaku', 'kerapihan', 'ekstrakurikuler', 'predikatEkskul',
+          'catatanWali', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'termId', 'nis', 'nisn', 'nama', 'jenisKelamin',
+          'grades', 'tpGrades', 'psasGrades', 'attendance',
+          'perilaku', 'kerapihan', 'ekstrakurikuler', 'predikatEkskul',
+          'catatanWali', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.termId is string && data.termId == termId
+        && data.nis is string && data.nis.size() <= 40
+        && data.nisn is string && data.nisn.size() <= 40
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120
+        && data.jenisKelamin is string && data.jenisKelamin in ['L', 'P']
+        && isValidSubjectMap(data.grades)
+        && isValidSubjectMap(data.tpGrades)
+        && isValidSubjectMap(data.psasGrades)
+        && isValidAttendanceMap(data.attendance)
+        && isValidAttitude(data.perilaku)
+        && isValidAttitude(data.kerapihan)
+        && data.ekstrakurikuler is string && data.ekstrakurikuler.size() <= 120
+        && data.predikatEkskul is string && data.predikatEkskul.size() <= 40
+        && data.catatanWali is string && data.catatanWali.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Private User Profile (PII Isolation)
+    match /users/{userId}/private/{docId} {
+      allow get: if isOwner(userId) && isValidId(userId) && docId == 'profile';
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && docId == 'profile'
+        && isValidProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && docId == 'profile'
+        && isValidProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'lastTermId', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Academic Terms (Semester + Tahun Pelajaran)
+    match /users/{userId}/terms/{termId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidTermId(termId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidTermId(termId)
+        && isValidAcademicTerm(incoming(), userId, termId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidTermId(termId)
+        && isValidAcademicTerm(incoming(), userId, termId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().termId == existing().termId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['semester', 'tahunAjaran', 'settings', 'tpConfig', 'seededSample', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidTermId(termId);
+
+      // 3. Students Subcollection (Master Gate checks parent term ownership)
+      match /students/{studentId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidTermId(termId)
+          && isValidId(studentId)
+          && exists(/databases/$(database)/documents/users/$(userId)/terms/$(termId));
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.termId == termId;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidTermId(termId)
+          && isValidId(studentId)
+          && isValidStudentRecord(incoming(), userId, termId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/users/$(userId)/terms/$(termId)).data.ownerId == request.auth.uid;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidTermId(termId)
+          && isValidId(studentId)
+          && isValidStudentRecord(incoming(), userId, termId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().termId == existing().termId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'nis', 'nisn', 'nama', 'jenisKelamin',
+            'grades', 'tpGrades', 'psasGrades', 'attendance',
+            'perilaku', 'kerapihan', 'ekstrakurikuler', 'predikatEkskul',
+            'catatanWali', 'updatedAt'
+          ])
+          && get(/databases/$(database)/documents/users/$(userId)/terms/$(termId)).data.ownerId == request.auth.uid;
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidTermId(termId)
+          && isValidId(studentId)
+          && get(/databases/$(database)/documents/users/$(userId)/terms/$(termId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}
