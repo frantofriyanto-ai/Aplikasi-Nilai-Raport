@@ -95,7 +95,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             {errorMessage && (
               <div
                 role="alert"
-                className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2.5 leading-relaxed"
+                className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2.5 leading-relaxed break-words"
               >
                 {errorMessage}
               </div>

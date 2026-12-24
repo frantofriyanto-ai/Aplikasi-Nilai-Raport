@@ -360,8 +360,45 @@ export default function App() {
       await signInWithPopup(auth, googleProvider);
     } catch (error: unknown) {
       const code = (error as { code?: string })?.code || '';
-      if (code !== 'auth/popup-closed-by-user') {
-        setAuthError('Gagal masuk dengan Google. Pastikan jendela popup diizinkan lalu coba lagi.');
+      if (code === 'auth/popup-closed-by-user') {
+        return;
+      }
+      console.error('Firebase Auth Sign-In Error:', error);
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      const projectId = auth.app.options.projectId || 'Firebase';
+
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          `Domain "${host}" belum diizinkan untuk login Google. Tambahkan "${host}" (tanpa https://) di Firebase Console → Authentication → Settings → Authorized domains pada proyek ${projectId}.`
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setAuthError(
+          'Jendela popup Google diblokir browser. Izinkan pop-up untuk situs ini lalu coba lagi.'
+        );
+      } else if (code === 'auth/cancelled-popup-request') {
+        setAuthError(
+          'Proses masuk sebelumnya dibatalkan. Silakan klik tombol Masuk dengan Google sekali lagi.'
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthError(
+          `Login Google belum diaktifkan pada proyek Firebase (${projectId}). Aktifkan di Authentication → Sign-in method.`
+        );
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError(
+          'Koneksi ke layanan login gagal. Periksa internet Anda atau nonaktifkan pemblokir iklan/ekstensi lalu coba lagi.'
+        );
+      } else if (code === 'auth/invalid-api-key') {
+        setAuthError(
+          'Konfigurasi Firebase tidak valid. Pastikan file konfigurasi proyek ikut terunggah saat deploy.'
+        );
+      } else if (code === 'auth/internal-error') {
+        setAuthError(
+          `Layanan login Google mengembalikan kendala internal (${code}). Pastikan domain "${host}" sudah terdaftar di Authorized domains proyek ${projectId}.`
+        );
+      } else {
+        setAuthError(
+          `Gagal masuk dengan Google${code ? ` (${code})` : ''}. Pastikan popup diizinkan dan domain "${host}" terdaftar di Firebase Console.`
+        );
       }
     } finally {
       setIsSigningIn(false);
